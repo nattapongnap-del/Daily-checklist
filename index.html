@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Checklist &amp; Habit Dashboard</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .font-num {
+      font-family: 'Inter', 'Noto Sans Thai', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .check-bounce {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .check-bounce:active {
+      transform: scale(0.9);
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-[#0f294a] text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+          <i data-lucide="check-square" class="w-4 h-4 text-emerald-300"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold leading-tight truncate">Daily Checklist</h1>
+          <p class="text-[11px] text-slate-300 leading-tight hidden sm:block">ติดตามกิจวัตรประจำวัน &amp; แดชบอร์ดวัดผล</p>
+        </div>
+      </div>
+
+      <!-- View Tabs -->
+      <nav class="flex items-center bg-white/10 p-1 rounded-xl gap-1" aria-label="เมนูหลัก">
+        <button id="tab-daily" type="button" class="nav-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors bg-white text-[#0f294a] shadow-sm">
+          <i data-lucide="list-checks" class="w-4 h-4"></i>
+          <span>รายวัน</span>
+        </button>
+        <button id="tab-grid" type="button" class="nav-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors text-slate-200 hover:bg-white/10">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span>ตารางเดือน</span>
+        </button>
+        <button id="tab-dashboard" type="button" class="nav-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors text-slate-200 hover:bg-white/10">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>แดชบอร์ด</span>
+        </button>
+      </nav>
+
+      <!-- Backup / Settings Button -->
+      <button id="btn-open-settings" type="button" title="สำรองข้อมูล / ตั้งค่า" class="p-2 rounded-lg text-slate-200 hover:bg-white/10 transition-colors shrink-0">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+    <!-- ==================== VIEW 1: DAILY CHECKLIST ==================== -->
+    <section id="view-daily" class="space-y-4 sm:space-y-5">
+      <!-- Date Control & Daily Score Banner -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <!-- Date Picker Controls -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btn-prev-day" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 active:scale-95 transition" aria-label="วันก่อนหน้า">
+              <i data-lucide="chevron-left" class="w-4 h-4 text-slate-700"></i>
+            </button>
+            <div class="relative flex items-center">
+              <input id="daily-date-input" type="date" class="font-num text-sm sm:text-base font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#0f294a]/30 focus:border-[#0f294a]" />
+            </div>
+            <button id="btn-next-day" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 active:scale-95 transition" aria-label="วันถัดไป">
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-700"></i>
+            </button>
+            <button id="btn-today" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0f294a]/10 text-[#0f294a] hover:bg-[#0f294a]/20 transition">
+              วันนี้
+            </button>
+            <span id="daily-thai-date-label" class="text-xs sm:text-sm text-slate-500 font-medium ml-1"></span>
+          </div>
+
+          <!-- Daily Core Score Pill -->
+          <div class="flex items-center gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2">
+            <div class="text-right">
+              <div class="text-[11px] text-slate-500 font-medium">Daily Checklist เบื้องต้น</div>
+              <div class="flex items-baseline gap-1.5 justify-end">
+                <span id="daily-score-pct" class="font-num text-xl font-bold text-emerald-600">0.00%</span>
+                <span id="daily-score-count" class="font-num text-xs font-medium text-slate-500">(0/16)</span>
+              </div>
+            </div>
+            <div class="w-11 h-11 relative shrink-0">
+              <svg class="w-11 h-11 -rotate-90" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="#e2e8f0" stroke-width="3.5"></circle>
+                <circle id="daily-score-ring" cx="18" cy="18" r="15.5" fill="none" stroke="#10b981" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="97.39" stroke-dashoffset="97.39" style="transition: stroke-dashoffset 0.35s ease;"></circle>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Linear Progress Bar -->
+        <div class="mt-3.5">
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="daily-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Column Layout: Base 16 Items + Extra Tasks -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+
+        <!-- Left Column: Base Daily Checklist (16 items) -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              <h2 class="font-bold text-sm sm:text-base text-slate-800">Daily Checklist เบื้องต้น (16 ข้อ)</h2>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">นับในกราฟ</span>
+            </div>
+            <!-- Category Filter Pills -->
+            <div class="flex items-center gap-1 text-xs" id="base-filter-group">
+              <button type="button" data-filter="all" class="base-filter-btn px-2.5 py-1 rounded-lg font-medium bg-[#0f294a] text-white transition">ทั้งหมด</button>
+              <button type="button" data-filter="mind" class="base-filter-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:bg-slate-200/70 transition">พัฒนาตัวเอง</button>
+              <button type="button" data-filter="work" class="base-filter-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:bg-slate-200/70 transition">งาน &amp; แชท</button>
+              <button type="button" data-filter="health" class="base-filter-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:bg-slate-200/70 transition">สุขภาพ</button>
+            </div>
+          </div>
+
+          <ul id="base-checklist-list" class="divide-y divide-slate-100"></ul>
+
+          <div class="px-4 sm:px-5 py-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>แสดงอัตโนมัติทุกวัน เพื่อวัดผลความสม่ำเสมอ</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-check-all-base" type="button" class="text-emerald-700 hover:underline font-medium">ติ๊กทั้งหมด</button>
+              <span class="text-slate-300">|</span>
+              <button id="btn-clear-all-base" type="button" class="text-slate-500 hover:text-rose-600 hover:underline font-medium">ล้างวันนี้</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Extra Tasks (User-Added for Selected Day) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-amber-50/50">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <h2 class="font-bold text-sm sm:text-base text-slate-800">งานเพิ่มเติมของวันนี้</h2>
+            </div>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">ไม่นับรวมในกราฟ</span>
+          </div>
+
+          <div class="p-4 sm:p-5 space-y-4">
+            <!-- Add Extra Task Form -->
+            <form id="extra-task-form" class="flex gap-2">
+              <input id="extra-task-input" type="text" placeholder="เพิ่มงานพิเศษของวันนี้ เช่น โอนค่าไฟ, เตรียมสไลด์..." autocomplete="off" class="flex-1 min-w-0 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400 focus:bg-white transition" />
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#0f294a] hover:bg-[#193d6b] text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 active:scale-95 transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>เพิ่ม</span>
+              </button>
+            </form>
+
+            <!-- Extra Task Summary -->
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span id="extra-task-counter">ยังไม่มีงานเพิ่มเติมในวันนี้</span>
+              <button id="btn-clear-done-extra" type="button" class="text-slate-500 hover:text-rose-600 font-medium hidden">ลบงานที่เสร็จแล้ว</button>
+            </div>
+
+            <!-- Extra Task List -->
+            <ul id="extra-task-list" class="space-y-2"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: MONTHLY GRID ==================== -->
+    <section id="view-grid" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-base sm:text-lg text-slate-800">ตารางเช็กลิสต์รายเดือน (Daily Checklist เบื้องต้น)</h2>
+            <p class="text-xs sm:text-sm text-slate-500">คลิกช่องสี่เหลี่ยมเพื่อติ๊กหรือยกเลิกได้ทันทีเหมือนใน Google Sheets</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-grid-prev-month" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition" aria-label="เดือนก่อนหน้า">
+              <i data-lucide="chevron-left" class="w-4 h-4 text-slate-700"></i>
+            </button>
+            <input id="grid-month-input" type="month" class="font-num text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#0f294a]/30" />
+            <button id="btn-grid-next-month" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition" aria-label="เดือนถัดไป">
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-700"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table id="monthly-grid-table" class="w-full border-collapse text-xs sm:text-sm"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: DASHBOARD ==================== -->
+    <section id="view-dashboard" class="hidden space-y-4 sm:space-y-5">
+      <!-- Dashboard Filter Header -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="font-bold text-base sm:text-lg text-slate-800">Dashboard วัดผลความสม่ำเสมอ</h2>
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">เฉพาะ Daily Checklist เบื้องต้น 16 ข้อ</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">งานเพิ่มเติมที่ใส่รายวันจะไม่ถูกนำมาคำนวณในกราฟชุดนี้</p>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex bg-slate-100 p-1 rounded-xl gap-1 text-xs font-medium">
+            <button type="button" data-range="month" class="dash-range-btn px-3 py-1.5 rounded-lg bg-white text-[#0f294a] shadow-sm transition">รายเดือน</button>
+            <button type="button" data-range="7d" class="dash-range-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">7 วันล่าสุด</button>
+            <button type="button" data-range="14d" class="dash-range-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">14 วันล่าสุด</button>
+          </div>
+          <input id="dash-month-input" type="month" class="font-num text-xs sm:text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#0f294a]/30" />
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+            <span>ค่าเฉลี่ยรายวัน</span>
+            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i>
+          </div>
+          <div id="kpi-avg-pct" class="font-num text-2xl sm:text-3xl font-bold text-slate-900 mt-2">0.0%</div>
+          <div id="kpi-avg-sub" class="text-[11px] text-slate-500 mt-1">เฉลี่ย 0.0 / 16 ข้อต่อวัน</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+            <span>วันที่ทำได้สูงสุด</span>
+            <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <div id="kpi-best-pct" class="font-num text-2xl sm:text-3xl font-bold text-slate-900 mt-2">0.0%</div>
+          <div id="kpi-best-date" class="text-[11px] text-slate-500 mt-1">ยังไม่มีข้อมูล</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+            <span>จำนวนวันที่ลงมือทำ</span>
+            <i data-lucide="calendar-check-2" class="w-4 h-4 text-blue-500"></i>
+          </div>
+          <div id="kpi-active-days" class="font-num text-2xl sm:text-3xl font-bold text-slate-900 mt-2">0 วัน</div>
+          <div id="kpi-total-checks" class="text-[11px] text-slate-500 mt-1">รวมทั้งหมด 0 ครั้ง</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+            <span>ข้อที่ทำบ่อยที่สุด</span>
+            <i data-lucide="flame" class="w-4 h-4 text-rose-500"></i>
+          </div>
+          <div id="kpi-top-habit" class="text-base sm:text-lg font-bold text-slate-900 mt-2 truncate">-</div>
+          <div id="kpi-top-habit-sub" class="text-[11px] text-slate-500 mt-1">0 วัน (0%)</div>
+        </div>
+      </div>
+
+      <!-- Chart 1: Daily Completion Trend -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="font-bold text-sm sm:text-base text-slate-800">กราฟแนวโน้มความสำเร็จรายวัน (%)</h3>
+            <p class="text-xs text-slate-500">คำนวณจากจำนวนข้อที่ทำสำเร็จ ÷ 16 ข้อเบื้องต้นในแต่ละวัน</p>
+          </div>
+          <div class="flex bg-slate-100 p-1 rounded-lg text-xs font-medium">
+            <button type="button" id="btn-trend-line" class="px-2.5 py-1 rounded-md bg-white text-[#0f294a] shadow-sm transition">กราฟเส้น</button>
+            <button type="button" id="btn-trend-bar" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">กราฟแท่ง</button>
+          </div>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="chart-daily-trend"></canvas>
+        </div>
+      </div>
+
+      <!-- Charts Row 2: Per-Item Bar Chart & Category Doughnut -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <!-- Per-Habit Completion Rate -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="font-bold text-sm sm:text-base text-slate-800">อัตราความสำเร็จแยกรายข้อ (16 ข้อเบื้องต้น)</h3>
+              <p class="text-xs text-slate-500">เทียบจากจำนวนวันที่มีการบันทึกในช่วงที่เลือก</p>
+            </div>
+            <div class="flex bg-slate-100 p-1 rounded-lg text-xs font-medium">
+              <button type="button" id="btn-sort-default" class="px-2.5 py-1 rounded-md bg-white text-[#0f294a] shadow-sm transition">เรียงตามลำดับ</button>
+              <button type="button" id="btn-sort-rank" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">มาก → น้อย</button>
+            </div>
+          </div>
+          <div class="relative h-[430px] w-full">
+            <canvas id="chart-item-rate"></canvas>
+          </div>
+        </div>
+
+        <!-- Category Breakdown -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col">
+          <div class="mb-4">
+            <h3 class="font-bold text-sm sm:text-base text-slate-800">สัดส่วนความสำเร็จตามหมวดหมู่</h3>
+            <p class="text-xs text-slate-500">แบ่งกลุ่มจาก Daily Checklist 16 ข้อ</p>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="chart-category"></canvas>
+          </div>
+          <div id="category-stats-list" class="mt-4 space-y-2.5 text-xs sm:text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Settings / Backup Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-800">จัดการและสำรองข้อมูล</h3>
+        <button id="btn-close-settings" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <p class="text-xs text-slate-500 leading-relaxed">
+          ข้อมูลทั้งหมดจะถูกบันทึกอัตโนมัติในเบราว์เซอร์เครื่องนี้ (LocalStorage) คุณสามารถส่งออกไฟล์ JSON เพื่อสำรองหรือย้ายไปเปิดบนเครื่องอื่นได้
+        </p>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-export-json" type="button" class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>ส่งออกข้อมูล (JSON)</span>
+          </button>
+          <label class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>นำเข้าข้อมูล (JSON)</span>
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <div class="text-xs font-semibold text-slate-700">รีเซ็ตข้อมูล</div>
+          <div class="flex gap-2">
+            <button id="btn-load-sheet-sample" type="button" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+              โหลดข้อมูลตัวอย่างจากชีต (1-6 ธ.ค.)
+            </button>
+            <button id="btn-reset-all" type="button" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+              ล้างข้อมูลทั้งหมด
+            </button>
+          </div>
+          <div id="reset-confirm-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-2">
+            <p class="text-rose-800 font-medium">ยืนยันการล้างข้อมูลเช็กลิสต์และงานเพิ่มเติมทั้งหมดหรือไม่?</p>
+            <div class="flex gap-2 justify-end">
+              <button id="btn-cancel-reset" type="button" class="px-3 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 font-medium">ยกเลิก</button>
+              <button id="btn-confirm-reset" type="button" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold">ยืนยันล้างข้อมูล</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toast-message">บันทึกเรียบร้อย</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. BASE DAILY CHECKLIST DEFINITION (16 ITEMS FROM USER'S SHEET)
+    // =========================================================================
+    const BASE_ITEMS = [
+      { id: 'link1',     num: 1,  label: 'ฟังลิ้งค์ 1',                 category: 'mind' },
+      { id: 'read',      num: 2,  label: 'อ่านหนังสือ 5-15 อ่าน',       category: 'mind' },
+      { id: 'hbd',       num: 3,  label: 'HBD',                         category: 'work' },
+      { id: 'chat1',     num: 4,  label: 'Chat 1-10',                   category: 'work' },
+      { id: 'link2',     num: 5,  label: 'ฟังลิ้งค์ 2',                 category: 'mind' },
+      { id: 'sphm',      num: 6,  label: 'Sp or HM',                    category: 'work' },
+      { id: 'chat2',     num: 7,  label: 'Chat 11-20',                  category: 'work' },
+      { id: 'reply',     num: 8,  label: 'ตอบแชท',                      category: 'work' },
+      { id: 'post',      num: 9,  label: 'Post',                        category: 'work' },
+      { id: 'chat3',     num: 10, label: 'Chat 21-30',                  category: 'work' },
+      { id: 'followup',  num: 11, label: 'ดูว่าใครควรทำไรต่อ? F/U',     category: 'work' },
+      { id: 'meditate',  num: 12, label: 'นั่งสมาธิ 10 นาที',           category: 'mind' },
+      { id: 'link3',     num: 13, label: 'ฟังลิ้งค์ 3',                 category: 'mind' },
+      { id: 'healthy',   num: 14, label: 'ไม่กินของทำร้ายสุขภาพ',       category: 'health' },
+      { id: 'exercise',  num: 15, label: 'ออกกำลังกาย',                 category: 'health' },
+      { id: 'calories',  num: 16, label: 'บันทึกแคล',                   category: 'health' }
+    ];
+
+    const CATEGORY_META = {
+      mind:   { name: 'พัฒนาตัวเอง & จิตใจ', color: '#6366f1', bg: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      work:   { name: 'งาน & การสื่อสาร',    color: '#0ea5e9', bg: 'bg-sky-50 text-sky-700 border-sky-200' },
+      health: { name: 'สุขภาพ',              color: '#10b981', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+    };
+
+    const STORAGE_KEY = 'daily_checklist_habit_app_v1';
+
+    // Exact initial data from the user's screenshot (Days 1-6 of Dec 2026)
+    function createInitialSheetData() {
+      return {
+        dailyBase: {
+          '2026-12-01': { read: true, healthy: true, exercise: true },
+          '2026-12-02': { link1: true, read: true, post: true, followup: true, healthy: true, exercise: true },
+          '2026-12-03': { link1: true, read: true, post: true, followup: true, healthy: true, exercise: true },
+          '2026-12-04': { link1: true, read: true },
+          '2026-12-05': { read: true, exercise: true },
+          '2026-12-06': { read: true, followup: true, healthy: true, exercise: true }
+        },
+        dailyExtra: {}
+      };
+    }
+
+    // =========================================================================
+    // 2. APP STATE & PERSISTENCE
+    // =========================================================================
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      // Keep aligned with user's current date if browser clock is valid
+      return formatDateISO(now);
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.dailyBase === 'object' && typeof parsed.dailyExtra === 'object') {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        // Fallback to in-memory data if storage is unavailable
+      }
+      return createInitialSheetData();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      } catch (e) {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    const defaultToday = getTodayISO();
+    const state = {
+      activeTab: 'daily', // 'daily' | 'grid' | 'dashboard'
+      selectedDate: defaultToday,
+      gridMonth: defaultToday.slice(0, 7),
+      dashMonth: '2026-12', // Default to Dec 2026 so screenshot data shows immediately
+      dashRange: 'month',   // 'month' | '7d' | '14d'
+      trendChartType: 'line', // 'line' | 'bar'
+      itemSortMode: 'default', // 'default' | 'rank'
+      baseFilter: 'all', // 'all' | 'mind' | 'work' | 'health'
+      data: loadData()
+    };
+
+    // Align gridMonth with dashMonth if today is 2026-12, else keep current month
+    if (defaultToday.slice(0, 7) !== '2026-12' && Object.keys(state.data.dailyBase).some(d => d.startsWith('2026-12'))) {
+      state.gridMonth = '2026-12';
+      state.dashMonth = '2026-12';
+    } else {
+      state.dashMonth = defaultToday.slice(0, 7);
+    }
+
+    let trendChartInstance = null;
+    let itemChartInstance = null;
+    let categoryChartInstance = null;
+    let toastTimer = null;
+
+    // =========================================================================
+    // 3. HELPERS
+    // =========================================================================
+    const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const THAI_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
+    function formatThaiDate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dayName = THAI_DAYS[dt.getDay()];
+      return `วัน${dayName}ที่ ${d} ${THAI_MONTHS_SHORT[m - 1]} ${y + 543}`;
+    }
+
+    function formatShortThaiDate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return `${d} ${THAI_MONTHS_SHORT[m - 1]}`;
+    }
+
+    function shiftDateISO(isoStr, deltaDays) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return formatDateISO(dt);
+    }
+
+    function shiftMonthISO(monthStr, deltaMonths) {
+      const [y, m] = monthStr.split('-').map(Number);
+      const dt = new Date(y, m - 1 + deltaMonths, 1);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function getDaysInMonth(monthStr) {
+      const [y, m] = monthStr.split('-').map(Number);
+      const count = new Date(y, m, 0).getDate();
+      const dates = [];
+      for (let d = 1; d <= count; d++) {
+        dates.push(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+      }
+      return dates;
+    }
+
+    function getBaseRecord(dateISO) {
+      return state.data.dailyBase[dateISO] || {};
+    }
+
+    function getBaseCount(dateISO) {
+      const rec = getBaseRecord(dateISO);
+      let c = 0;
+      for (const item of BASE_ITEMS) {
+        if (rec[item.id]) c++;
+      }
+      return c;
+    }
+
+    function getBasePct(dateISO) {
+      return (getBaseCount(dateISO) / BASE_ITEMS.length) * 100;
+    }
+
+    function getExtraTasks(dateISO) {
+      return state.data.dailyExtra[dateISO] || [];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      el.classList.remove('translate-y-20', 'opacity-0');
+      el.classList.add('translate-y-0', 'opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('translate-y-20', 'opacity-0');
+        el.classList.remove('translate-y-0', 'opacity-100');
+      }, 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // 4. RENDER: DAILY VIEW
+    // =========================================================================
+    function renderDailyView() {
+      const dateISO = state.selectedDate;
+      document.getElementById('daily-date-input').value = dateISO;
+      document.getElementById('daily-thai-date-label').textContent = formatThaiDate(dateISO);
+
+      const count = getBaseCount(dateISO);
+      const pct = getBasePct(dateISO);
+      document.getElementById('daily-score-pct').textContent = `${pct.toFixed(2)}%`;
+      document.getElementById('daily-score-count').textContent = `(${count}/${BASE_ITEMS.length})`;
+      document.getElementById('daily-progress-bar').style.width = `${pct}%`;
+
+      const circumference = 2 * Math.PI * 15.5;
+      const offset = circumference - (pct / 100) * circumference;
+      const ring = document.getElementById('daily-score-ring');
+      ring.style.strokeDasharray = circumference.toFixed(2);
+      ring.style.strokeDashoffset = offset.toFixed(2);
+
+      // Update filter button styles
+      document.querySelectorAll('.base-filter-btn').forEach(btn => {
+        const isActive = btn.dataset.filter === state.baseFilter;
+        btn.className = isActive
+          ? 'base-filter-btn px-2.5 py-1 rounded-lg font-medium bg-[#0f294a] text-white transition'
+          : 'base-filter-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:bg-slate-200/70 transition';
+      });
+
+      // Render base items
+      const rec = getBaseRecord(dateISO);
+      const listEl = document.getElementById('base-checklist-list');
+      const filteredItems = state.baseFilter === 'all'
+        ? BASE_ITEMS
+        : BASE_ITEMS.filter(i => i.category === state.baseFilter);
+
+      listEl.innerHTML = filteredItems.map(item => {
+        const checked = Boolean(rec[item.id]);
+        const cat = CATEGORY_META[item.category];
+        return `
+          <li>
+            <button type="button" data-base-id="${item.id}" class="base-item-row w-full text-left px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors ${checked ? 'bg-emerald-50/40' : ''}">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="check-bounce w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 ${checked ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs' : 'border-slate-300 bg-white text-transparent'}">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </span>
+                <span class="font-num text-xs font-semibold text-slate-400 w-5 shrink-0">${item.num}.</span>
+                <span class="text-sm sm:text-[15px] font-medium truncate ${checked ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(item.label)}</span>
+              </div>
+              <span class="text-[10px] font-medium px-2 py-0.5 rounded-full border shrink-0 ${cat.bg}">${cat.name}</span>
+            </button>
+          </li>
+        `;
+      }).join('');
+
+      // Render extra tasks
+      renderExtraTasks(dateISO);
+    }
+
+    function renderExtraTasks(dateISO) {
+      const tasks = getExtraTasks(dateISO);
+      const listEl = document.getElementById('extra-task-list');
+      const counterEl = document.getElementById('extra-task-counter');
+      const clearDoneBtn = document.getElementById('btn-clear-done-extra');
+
+      const doneCount = tasks.filter(t => t.done).length;
+      if (tasks.length === 0) {
+        counterEl.textContent = 'ยังไม่มีงานเพิ่มเติมในวันนี้';
+        clearDoneBtn.classList.add('hidden');
+        listEl.innerHTML = `
+          <li class="py-8 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
+            <p class="text-xs sm:text-sm text-slate-400">พิมพ์งานพิเศษที่ต้องทำวันนี้ด้านบนได้เลย</p>
+            <p class="text-[11px] text-slate-400 mt-1">งานส่วนนี้แยกอิสระจากคะแนนกราฟประจำวัน</p>
+          </li>
+        `;
+        return;
+      }
+
+      counterEl.textContent = `เสร็จแล้ว ${doneCount} จาก ${tasks.length} งาน`;
+      if (doneCount > 0) {
+        clearDoneBtn.classList.remove('hidden');
+      } else {
+        clearDoneBtn.classList.add('hidden');
+      }
+
+      listEl.innerHTML = tasks.map(task => `
+        <li class="flex items-center justify-between gap-2.5 p-3 rounded-xl border ${task.done ? 'bg-slate-50 border-slate-200/70' : 'bg-white border-slate-200'} hover:border-slate-300 transition">
+          <button type="button" data-extra-toggle="${task.id}" class="flex items-center gap-3 flex-1 min-w-0 text-left">
+            <span class="check-bounce w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${task.done ? 'bg-amber-500 border-amber-500 text-white' : 'border-slate-300 bg-white text-transparent'}">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </span>
+            <span class="text-sm break-words ${task.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${escapeHtml(task.text)}</span>
+          </button>
+          <button type="button" data-extra-delete="${task.id}" title="ลบงานนี้" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+          </button>
+        </li>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 5. RENDER: MONTHLY GRID VIEW
+    // =========================================================================
+    function renderGridView() {
+      document.getElementById('grid-month-input').value = state.gridMonth;
+      const dates = getDaysInMonth(state.gridMonth);
+      const table = document.getElementById('monthly-grid-table');
+
+      let html = '<thead><tr class="bg-[#0f294a] text-white">';
+      html += '<th class="sticky-col bg-[#0f294a] text-left px-3 py-2.5 font-semibold min-w-[170px] border-r border-slate-700">Daily Checklist</th>';
+      for (const dateISO of dates) {
+        const dayNum = Number(dateISO.slice(8, 10));
+        const isSelected = dateISO === state.selectedDate;
+        html += `<th class="px-1.5 py-2.5 text-center font-num font-semibold min-w-[38px] border-r border-slate-700/60 ${isSelected ? 'bg-emerald-600' : ''}">
+          <button type="button" data-jump-date="${dateISO}" title="เปิดวัน ${dateISO}" class="w-full hover:underline">${dayNum}</button>
+        </th>`;
+      }
+      html += '</tr></thead><tbody class="divide-y divide-slate-200">';
+
+      for (const item of BASE_ITEMS) {
+        html += `<tr class="hover:bg-slate-50/80">`;
+        html += `<td class="sticky-col bg-white px-3 py-2 font-medium text-slate-800 border-r border-slate-200 whitespace-nowrap shadow-[2px_0_4px_-2px_rgba(0,0,0,0.06)]">
+          <span class="font-num text-slate-400 mr-1.5 text-xs">${item.num}.</span>${escapeHtml(item.label)}
+        </td>`;
+        for (const dateISO of dates) {
+          const checked = Boolean(getBaseRecord(dateISO)[item.id]);
+          html += `<td class="p-1 text-center border-r border-slate-100">
+            <button type="button" data-grid-date="${dateISO}" data-grid-item="${item.id}" class="w-6 h-6 mx-auto rounded-md border flex items-center justify-center transition ${checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300 text-transparent hover:border-slate-400'}">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </button>
+          </td>`;
+        }
+        html += '</tr>';
+      }
+
+      // Percentage Footer Row (like Row 21 in the screenshot)
+      html += '<tr class="bg-slate-100 font-num font-bold text-[11px] text-slate-700 border-t-2 border-slate-300">';
+      html += '<td class="sticky-col bg-slate-100 px-3 py-2.5 border-r border-slate-300 text-slate-800">ความสำเร็จ (%)</td>';
+      for (const dateISO of dates) {
+        const pct = getBasePct(dateISO);
+        const colorCls = pct >= 70 ? 'text-emerald-700' : pct > 0 ? 'text-slate-800' : 'text-slate-400';
+        html += `<td class="px-1 py-2.5 text-center border-r border-slate-200 ${colorCls}">${pct > 0 ? pct.toFixed(2) + '%' : '0%'}</td>`;
+      }
+      html += '</tr></tbody>';
+
+      table.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 6. RENDER: DASHBOARD VIEW (BASE 16 ITEMS ONLY)
+    // =========================================================================
+    function getDashboardDates() {
+      if (state.dashRange === 'month') {
+        return getDaysInMonth(state.dashMonth);
+      }
+      const span = state.dashRange === '7d' ? 7 : 14;
+      // Anchor to latest recorded date or selectedDate so user sees meaningful trend
+      const recordedDates = Object.keys(state.data.dailyBase)
+        .filter(d => getBaseCount(d) > 0)
+        .sort();
+      const anchor = recordedDates.length > 0 && state.selectedDate === defaultToday && getBaseCount(defaultToday) === 0
+        ? recordedDates[recordedDates.length - 1]
+        : state.selectedDate;
+      const dates = [];
+      for (let i = span - 1; i >= 0; i--) {
+        dates.push(shiftDateISO(anchor, -i));
+      }
+      return dates;
+    }
+
+    function renderDashboardView() {
+      document.getElementById('dash-month-input').value = state.dashMonth;
+      document.getElementById('dash-month-input').classList.toggle('hidden', state.dashRange !== 'month');
+
+      document.querySelectorAll('.dash-range-btn').forEach(btn => {
+        const active = btn.dataset.range === state.dashRange;
+        btn.className = active
+          ? 'dash-range-btn px-3 py-1.5 rounded-lg bg-white text-[#0f294a] shadow-sm transition'
+          : 'dash-range-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      });
+
+      document.getElementById('btn-trend-line').className = state.trendChartType === 'line'
+        ? 'px-2.5 py-1 rounded-md bg-white text-[#0f294a] shadow-sm transition'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('btn-trend-bar').className = state.trendChartType === 'bar'
+        ? 'px-2.5 py-1 rounded-md bg-white text-[#0f294a] shadow-sm transition'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+
+      document.getElementById('btn-sort-default').className = state.itemSortMode === 'default'
+        ? 'px-2.5 py-1 rounded-md bg-white text-[#0f294a] shadow-sm transition'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('btn-sort-rank').className = state.itemSortMode === 'rank'
+        ? 'px-2.5 py-1 rounded-md bg-white text-[#0f294a] shadow-sm transition'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+
+      const dates = getDashboardDates();
+      const activeDates = dates.filter(d => getBaseCount(d) > 0);
+      const denominatorDays = activeDates.length;
+
+      let totalChecks = 0;
+      let bestPct = 0;
+      let bestDate = null;
+
+      for (const d of activeDates) {
+        const c = getBaseCount(d);
+        const p = (c / BASE_ITEMS.length) * 100;
+        totalChecks += c;
+        if (p > bestPct) {
+          bestPct = p;
+          bestDate = d;
+        }
+      }
+
+      const avgChecks = denominatorDays > 0 ? totalChecks / denominatorDays : 0;
+      const avgPct = (avgChecks / BASE_ITEMS.length) * 100;
+
+      // Per-item counts across activeDates
+      const itemStats = BASE_ITEMS.map(item => {
+        let done = 0;
+        for (const d of activeDates) {
+          if (getBaseRecord(d)[item.id]) done++;
+        }
+        const rate = denominatorDays > 0 ? (done / denominatorDays) * 100 : 0;
+        return { ...item, done, rate };
+      });
+
+      const topHabit = [...itemStats].sort((a, b) => b.done - a.done)[0];
+
+      // Update KPI Cards
+      document.getElementById('kpi-avg-pct').textContent = `${avgPct.toFixed(1)}%`;
+      document.getElementById('kpi-avg-sub').textContent = denominatorDays > 0
+        ? `เฉลี่ย ${avgChecks.toFixed(1)} / 16 ข้อต่อวัน (จาก ${denominatorDays} วัน)`
+        : 'ยังไม่มีการบันทึกในช่วงนี้';
+
+      document.getElementById('kpi-best-pct').textContent = `${bestPct.toFixed(2)}%`;
+      document.getElementById('kpi-best-date').textContent = bestDate ? formatShortThaiDate(bestDate) : 'ยังไม่มีข้อมูล';
+
+      document.getElementById('kpi-active-days').textContent = `${denominatorDays} วัน`;
+      document.getElementById('kpi-total-checks').textContent = `ติ๊กสำเร็จรวม ${totalChecks} ครั้ง`;
+
+      if (topHabit && topHabit.done > 0) {
+        document.getElementById('kpi-top-habit').textContent = topHabit.label;
+        document.getElementById('kpi-top-habit-sub').textContent = `${topHabit.done}/${denominatorDays} วัน (${topHabit.rate.toFixed(0)}%)`;
+      } else {
+        document.getElementById('kpi-top-habit').textContent = '-';
+        document.getElementById('kpi-top-habit-sub').textContent = 'ยังไม่มีข้อมูล';
+      }
+
+      // ---- Chart 1: Daily Trend ----
+      const trendLabels = dates.map(d => state.dashRange === 'month' ? String(Number(d.slice(8, 10))) : formatShortThaiDate(d));
+      const trendValues = dates.map(d => Number(getBasePct(d).toFixed(2)));
+
+      const trendCtx = document.getElementById('chart-daily-trend').getContext('2d');
+      if (trendChartInstance) trendChartInstance.destroy();
+      trendChartInstance = new Chart(trendCtx, {
+        type: state.trendChartType,
+        data: {
+          labels: trendLabels,
+          datasets: [{
+            label: 'ความสำเร็จ (%)',
+            data: trendValues,
+            borderColor: '#10b981',
+            backgroundColor: state.trendChartType === 'line' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.78)',
+            borderWidth: 2.5,
+            borderRadius: state.trendChartType === 'bar' ? 6 : 0,
+            fill: state.trendChartType === 'line',
+            tension: 0.3,
+            pointRadius: 3.5,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#059669'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 100,
+              ticks: { callback: val => val + '%' },
+              grid: { color: '#f1f5f9' }
+            },
+            x: {
+              grid: { display: false }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: items => {
+                  const idx = items[0].dataIndex;
+                  return formatThaiDate(dates[idx]);
+                },
+                label: ctx => {
+                  const idx = ctx.dataIndex;
+                  const c = getBaseCount(dates[idx]);
+                  return ` ทำสำเร็จ ${c}/16 ข้อ (${ctx.parsed.y}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // ---- Chart 2: Per-Item Completion Rate ----
+      const sortedItems = state.itemSortMode === 'rank'
+        ? [...itemStats].sort((a, b) => b.rate - a.rate || a.num - b.num)
+        : itemStats;
+
+      const itemCtx = document.getElementById('chart-item-rate').getContext('2d');
+      if (itemChartInstance) itemChartInstance.destroy();
+      itemChartInstance = new Chart(itemCtx, {
+        type: 'bar',
+        data: {
+          labels: sortedItems.map(i => `${i.num}. ${i.label}`),
+          datasets: [{
+            label: 'อัตราการทำสำเร็จ (%)',
+            data: sortedItems.map(i => Number(i.rate.toFixed(1))),
+            backgroundColor: sortedItems.map(i =>
+              i.rate >= 70 ? '#10b981' : i.rate >= 40 ? '#f59e0b' : i.rate > 0 ? '#3b82f6' : '#cbd5e1'
+            ),
+            borderRadius: 6,
+            barThickness: 16
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              beginAtZero: true,
+              max: 100,
+              ticks: { callback: v => v + '%' },
+              grid: { color: '#f1f5f9' }
+            },
+            y: {
+              grid: { display: false },
+              ticks: {
+                font: { size: 12, family: "'Noto Sans Thai', 'Inter', sans-serif" },
+                color: '#334155'
+              }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const item = sortedItems[ctx.dataIndex];
+                  return ` ทำได้ ${item.done}/${denominatorDays} วัน (${ctx.parsed.x}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // ---- Chart 3: Category Breakdown ----
+      const catKeys = ['mind', 'work', 'health'];
+      const catSummary = catKeys.map(key => {
+        const itemsInCat = itemStats.filter(i => i.category === key);
+        const doneSum = itemsInCat.reduce((s, i) => s + i.done, 0);
+        const maxPossible = itemsInCat.length * denominatorDays;
+        const pct = maxPossible > 0 ? (doneSum / maxPossible) * 100 : 0;
+        return { key, name: CATEGORY_META[key].name, color: CATEGORY_META[key].color, doneSum, maxPossible, pct, count: itemsInCat.length };
+      });
+
+      const catCtx = document.getElementById('chart-category').getContext('2d');
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      const hasAnyDone = catSummary.some(c => c.doneSum > 0);
+      categoryChartInstance = new Chart(catCtx, {
+        type: 'doughnut',
+        data: {
+          labels: catSummary.map(c => c.name),
+          datasets: [{
+            data: hasAnyDone ? catSummary.map(c => c.doneSum) : [1, 1, 1],
+            backgroundColor: hasAnyDone ? catSummary.map(c => c.color) : ['#e2e8f0', '#e2e8f0', '#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              enabled: hasAnyDone,
+              callbacks: {
+                label: ctx => {
+                  const c = catSummary[ctx.dataIndex];
+                  return ` ${c.name}: ${c.doneSum} ครั้ง (${c.pct.toFixed(1)}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      document.getElementById('category-stats-list').innerHTML = catSummary.map(c => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${c.color}"></span>
+            <div class="truncate">
+              <div class="font-semibold text-slate-800 truncate">${c.name}</div>
+              <div class="text-[11px] text-slate-500">${c.count} ข้อ • ทำได้ ${c.doneSum}/${c.maxPossible} ครั้ง</div>
+            </div>
+          </div>
+          <span class="font-num font-bold text-slate-900 shrink-0">${c.pct.toFixed(1)}%</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 7. VIEW SWITCHING & INTERACTION HANDLERS
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.getElementById('view-daily').classList.toggle('hidden', tab !== 'daily');
+      document.getElementById('view-grid').classList.toggle('hidden', tab !== 'grid');
+      document.getElementById('view-dashboard').classList.toggle('hidden', tab !== 'dashboard');
+
+      ['daily', 'grid', 'dashboard'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = 'nav-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors bg-white text-[#0f294a] shadow-sm';
+        } else {
+          btn.className = 'nav-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors text-slate-200 hover:bg-white/10';
+        }
+      });
+
+      if (tab === 'daily') renderDailyView();
+      if (tab === 'grid') renderGridView();
+      if (tab === 'dashboard') renderDashboardView();
+    }
+
+    function toggleBaseItem(dateISO, itemId) {
+      if (!state.data.dailyBase[dateISO]) {
+        state.data.dailyBase[dateISO] = {};
+      }
+      state.data.dailyBase[dateISO][itemId] = !state.data.dailyBase[dateISO][itemId];
+      saveData();
+    }
+
+    // Bind Navigation Tabs
+    document.getElementById('tab-daily').addEventListener('click', () => switchTab('daily'));
+    document.getElementById('tab-grid').addEventListener('click', () => switchTab('grid'));
+    document.getElementById('tab-dashboard').addEventListener('click', () => switchTab('dashboard'));
+
+    // Bind Daily Date Controls
+    document.getElementById('btn-prev-day').addEventListener('click', () => {
+      state.selectedDate = shiftDateISO(state.selectedDate, -1);
+      renderDailyView();
+    });
+    document.getElementById('btn-next-day').addEventListener('click', () => {
+      state.selectedDate = shiftDateISO(state.selectedDate, 1);
+      renderDailyView();
+    });
+    document.getElementById('btn-today').addEventListener('click', () => {
+      state.selectedDate = getTodayISO();
+      renderDailyView();
+    });
+    document.getElementById('daily-date-input').addEventListener('change', e => {
+      if (e.target.value) {
+        state.selectedDate = e.target.value;
+        renderDailyView();
+      }
+    });
+
+    // Bind Base Filter Pills
+    document.getElementById('base-filter-group').addEventListener('click', e => {
+      const btn = e.target.closest('.base-filter-btn');
+      if (!btn) return;
+      state.baseFilter = btn.dataset.filter;
+      renderDailyView();
+    });
+
+    // Bind Base Checklist Click (Event Delegation)
+    document.getElementById('base-checklist-list').addEventListener('click', e => {
+      const btn = e.target.closest('.base-item-row');
+      if (!btn) return;
+      toggleBaseItem(state.selectedDate, btn.dataset.baseId);
+      renderDailyView();
+    });
+
+    // Check All / Clear All Base for Current Day
+    document.getElementById('btn-check-all-base').addEventListener('click', () => {
+      if (!state.data.dailyBase[state.selectedDate]) state.data.dailyBase[state.selectedDate] = {};
+      BASE_ITEMS.forEach(i => { state.data.dailyBase[state.selectedDate][i.id] = true; });
+      saveData();
+      renderDailyView();
+      showToast('ติ๊กครบทั้ง 16 ข้อแล้ว!');
+    });
+    document.getElementById('btn-clear-all-base').addEventListener('click', () => {
+      state.data.dailyBase[state.selectedDate] = {};
+      saveData();
+      renderDailyView();
+      showToast('ล้างเช็กลิสต์เบื้องต้นของวันนี้แล้ว');
+    });
+
+    // Extra Task Form
+    document.getElementById('extra-task-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const input = document.getElementById('extra-task-input');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!state.data.dailyExtra[state.selectedDate]) {
+        state.data.dailyExtra[state.selectedDate] = [];
+      }
+      state.data.dailyExtra[state.selectedDate].unshift({
+        id: 'ex_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        text,
+        done: false
+      });
+      input.value = '';
+      saveData();
+      renderExtraTasks(state.selectedDate);
+      showToast('เพิ่มงานเพิ่มเติมแล้ว');
+    });
+
+    // Extra Task Toggle / Delete (Event Delegation)
+    document.getElementById('extra-task-list').addEventListener('click', e => {
+      const toggleBtn = e.target.closest('[data-extra-toggle]');
+      if (toggleBtn) {
+        const id = toggleBtn.dataset.extraToggle;
+        const tasks = getExtraTasks(state.selectedDate);
+        const found = tasks.find(t => t.id === id);
+        if (found) {
+          found.done = !found.done;
+          saveData();
+          renderExtraTasks(state.selectedDate);
+        }
+        return;
+      }
+      const delBtn = e.target.closest('[data-extra-delete]');
+      if (delBtn) {
+        const id = delBtn.dataset.extraDelete;
+        state.data.dailyExtra[state.selectedDate] = getExtraTasks(state.selectedDate).filter(t => t.id !== id);
+        saveData();
+        renderExtraTasks(state.selectedDate);
+      }
+    });
+
+    document.getElementById('btn-clear-done-extra').addEventListener('click', () => {
+      state.data.dailyExtra[state.selectedDate] = getExtraTasks(state.selectedDate).filter(t => !t.done);
+      saveData();
+      renderExtraTasks(state.selectedDate);
+      showToast('ลบงานที่เสร็จแล้วออกเรียบร้อย');
+    });
+
+    // Monthly Grid Interactions
+    document.getElementById('btn-grid-prev-month').addEventListener('click', () => {
+      state.gridMonth = shiftMonthISO(state.gridMonth, -1);
+      renderGridView();
+    });
+    document.getElementById('btn-grid-next-month').addEventListener('click', () => {
+      state.gridMonth = shiftMonthISO(state.gridMonth, 1);
+      renderGridView();
+    });
+    document.getElementById('grid-month-input').addEventListener('change', e => {
+      if (e.target.value) {
+        state.gridMonth = e.target.value;
+        renderGridView();
+      }
+    });
+    document.getElementById('monthly-grid-table').addEventListener('click', e => {
+      const cellBtn = e.target.closest('[data-grid-date]');
+      if (cellBtn) {
+        toggleBaseItem(cellBtn.dataset.gridDate, cellBtn.dataset.gridItem);
+        renderGridView();
+        return;
+      }
+      const jumpBtn = e.target.closest('[data-jump-date]');
+      if (jumpBtn) {
+        state.selectedDate = jumpBtn.dataset.jumpDate;
+        switchTab('daily');
+      }
+    });
+
+    // Dashboard Controls
+    document.querySelectorAll('.dash-range-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.dashRange = btn.dataset.range;
+        renderDashboardView();
+      });
+    });
+    document.getElementById('dash-month-input').addEventListener('change', e => {
+      if (e.target.value) {
+        state.dashMonth = e.target.value;
+        renderDashboardView();
+      }
+    });
+    document.getElementById('btn-trend-line').addEventListener('click', () => {
+      state.trendChartType = 'line';
+      renderDashboardView();
+    });
+    document.getElementById('btn-trend-bar').addEventListener('click', () => {
+      state.trendChartType = 'bar';
+      renderDashboardView();
+    });
+    document.getElementById('btn-sort-default').addEventListener('click', () => {
+      state.itemSortMode = 'default';
+      renderDashboardView();
+    });
+    document.getElementById('btn-sort-rank').addEventListener('click', () => {
+      state.itemSortMode = 'rank';
+      renderDashboardView();
+    });
+
+    // Settings Modal
+    const settingsModal = document.getElementById('settings-modal');
+    const resetConfirmBox = document.getElementById('reset-confirm-box');
+
+    function openSettings() {
+      resetConfirmBox.classList.add('hidden');
+      settingsModal.classList.remove('hidden');
+      settingsModal.classList.add('flex');
+    }
+    function closeSettings() {
+      settingsModal.classList.add('hidden');
+      settingsModal.classList.remove('flex');
+    }
+
+    document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+    document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+    settingsModal.addEventListener('click', e => {
+      if (e.target === settingsModal) closeSettings();
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `daily-checklist-backup-${getTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('ส่งออกไฟล์สำรองข้อมูลแล้ว');
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && typeof parsed.dailyBase === 'object' && typeof parsed.dailyExtra === 'object') {
+            state.data = parsed;
+            saveData();
+            switchTab(state.activeTab);
+            closeSettings();
+            showToast('นำเข้าข้อมูลเรียบร้อยแล้ว');
+          } else {
+            showToast('รูปแบบไฟล์ไม่ถูกต้อง');
+          }
+        } catch (err) {
+          showToast('ไม่สามารถอ่านไฟล์ JSON ได้');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-load-sheet-sample').addEventListener('click', () => {
+      state.data = createInitialSheetData();
+      state.dashMonth = '2026-12';
+      state.gridMonth = '2026-12';
+      saveData();
+      switchTab(state.activeTab);
+      closeSettings();
+      showToast('โหลดข้อมูลตัวอย่างจากชีต (1-6 ธ.ค. 2026) แล้ว');
+    });
+
+    document.getElementById('btn-reset-all').addEventListener('click', () => {
+      resetConfirmBox.classList.remove('hidden');
+    });
+    document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+      resetConfirmBox.classList.add('hidden');
+    });
+    document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+      state.data = { dailyBase: {}, dailyExtra: {} };
+      saveData();
+      switchTab(state.activeTab);
+      closeSettings();
+      showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว');
+    });
+
+    // =========================================================================
+    // 8. INITIALIZE APP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+      renderDailyView();
+    });
+  </script>
+</body>
+</html>
